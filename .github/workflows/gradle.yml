@@ -4,26 +4,45 @@ on: [push, pull_request]
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4  # Клонируем репозиторий
+
       - name: Set up JDK 11
         uses: actions/setup-java@v4
         with:
           java-version: '11'
-          distribution: 'adopt'
+          distribution: 'adopt'  # Используем дистрибутив AdoptOpenJDK
+
       - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-      - name: Start SUT
-        # Запускаем SUT,
-        # имя файла SUT будет отличаться в каждой задаче.
-        # & означает, что в фоновом режиме не блокируем терминал для запуска тестов, 
-        # обязательно должен быть для запуска SUT в CI
-        run: java -jar ./artifacts/app-mbank.jar &
-      - name: Build with Gradle
-        # Запускаем автотесты
-        # Для проектов на базе Selenide необходимо добавить параметр для запуска браузера
-        # в headless режиме -Dselenide.headless=true, параметр --info должен остаться
-        run: ./gradlew test --info  
+        run: chmod +x gradlew  # Выставляем права на выполнение для gradlew
+
+      - name: Start SUT (System Under Test)
+        run: |  # Многострочный скрипт для лучшей читаемости
+          java -jar ./artifacts/app-mbank.jar &  # Запуск SUT в фоновом режиме
+          sleep 5  # Даём время приложению стартовать (можно настроить под свои нужды)
+        env:
+          JAVA_OPTS: -Xmx512m  # Опционально: настройка памяти для JVM
+
+      - name: Build with Gradle and run tests
+        run: |
+          ./gradlew test --info \
+            -Dselenide.headless=true \
+            -Dwebdriver.remote.url=http://localhost:4444 \
+            -Dselenide.browser=chrome  # Пример настройки для Selenide
+        env:
+          GRADLE_OPTS: -Xmx1024m  # Опционально: настройка памяти для Gradle
+          SELENIDE_TIMEOUT: 30000  # Таймаут для Selenide (в мс)
+
+      - name: Collect test results
+        uses: actions/upload-artifact@v3
+        if: always()  # Собираем артефакты даже при неудаче
+        with:
+          name: test-results
+          path: build/test-results/  # Путь к результатам тестов
+
+      - name: Stop SUT
+        run: |
+          pkill -f app-mbank.jar  # Останавливаем SUT после тестов
+          sleep 2  # Даём время на завершение
