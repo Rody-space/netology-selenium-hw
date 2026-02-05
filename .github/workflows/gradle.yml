@@ -36,7 +36,7 @@ jobs:
           SELENIDE_TIMEOUT: 30000  # Таймаут для Selenide (в мс)
 
       - name: Collect test results
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         if: always()  # Собираем артефакты даже при неудаче
         with:
           name: test-results
